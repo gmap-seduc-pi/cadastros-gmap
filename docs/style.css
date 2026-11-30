@@ -30,6 +30,7 @@ h3{font-size:15px;margin:18px 0 8px}
 .acard label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 .acard input{border:1px solid var(--line);border-radius:6px;padding:9px 10px;font-weight:400}
 .aerr{color:var(--bad);font-size:13px;min-height:1px}
+.aerr.info{color:#0B3A73;background:var(--soft);border:1px solid #C9DAF1;border-radius:8px;padding:8px 10px}
 .ahelp{text-align:center;font-size:13px}
 
 /* Estrutura */

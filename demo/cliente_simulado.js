@@ -10,6 +10,9 @@
     tecnico: "00000000-0000-0000-0000-00000000000b"
   };
   let uid = USUARIOS.gestor;
+  let sessaoAtiva = true;          // a demonstração pode simular a perda do login
+  const ouvintes = [];
+  const avisar = (ev, sessao) => ouvintes.forEach(f => setTimeout(() => f(ev, sessao), 0));
   const hoje = () => new Date().toISOString().slice(0, 10);
   const dias = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
   const porId = (t, id) => (D[t] || []).find(r => String(r.id) === String(id)) || {};
@@ -168,6 +171,7 @@
     upsert(o) { this.op = "upsert"; this.val = o; return this; }
     then(ok, falha) { return new Promise(r => setTimeout(r, 60)).then(() => this.executar()).then(ok, falha); }
     executar() {
+      if (!sessaoAtiva) return erro(`permission denied for ${this.t.startsWith("v_") ? "view" : "table"} ${this.t}`, "42501");   // como o Supabase responde sem login
       if (this.op !== "select") {
         const r = gravar(this.t, this.op, { ...this.val }, this.fs);
         if (r.error || this.op === "update") return r;
@@ -259,16 +263,27 @@
     createClient() {
       return {
         from: t => new Consulta(t),
-        rpc: (n, a) => new Promise(r => setTimeout(r, 80)).then(() => RPC[n] ? RPC[n](a || {}) : erro("Função não simulada: " + n)),
+        rpc: (n, a) => new Promise(r => setTimeout(r, 80)).then(() => !sessaoAtiva ? erro("permission denied for function " + n, "42501")
+          : RPC[n] ? RPC[n](a || {}) : erro("Função não simulada: " + n)),
         auth: {
-          getSession: async () => ({ data: { session: { user: { id: uid } } } }),
-          onAuthStateChange() {}, signOut: async () => ({}),
-          signInWithPassword: async () => ({}), signUp: async () => ({}), resetPasswordForEmail: async () => ({}), updateUser: async () => ({})
+          getSession: async () => ({ data: { session: sessaoAtiva ? { user: { id: uid } } : null } }),
+          onAuthStateChange(f) { ouvintes.push(f); },
+          signOut: async () => { sessaoAtiva = false; avisar("SIGNED_OUT", null); return {}; },
+          // na demonstração qualquer senha entra; o e-mail escolhe o perfil (contendo "tecnico" entra como técnico)
+          signInWithPassword: async ({ email }) => {
+            uid = /tecnico/i.test(email || "") ? USUARIOS.tecnico : USUARIOS.gestor;
+            sessaoAtiva = true; avisar("SIGNED_IN", { user: { id: uid } }); return { data: {}, error: null };
+          },
+          signUp: async () => ({}), resetPasswordForEmail: async () => ({}), updateUser: async () => ({})
         }
       };
     }
   };
 
   // Troca de perfil da barra da demonstração
-  window.DEMO = { trocarPerfil(p) { uid = USUARIOS[p]; window.TELAS && window.TELAS.limparCache(); window.APP.reiniciar(); } };
+  window.DEMO = {
+    trocarPerfil(p) { uid = USUARIOS[p]; sessaoAtiva = true; window.TELAS && window.TELAS.limparCache(); window.APP.reiniciar(); },
+    // imita o login se perdendo sem aviso (outra aba saiu, renovação falhou)
+    expirarSessao() { sessaoAtiva = false; window.UI.aviso("Demonstração: sessão expirada. Clique em qualquer item do menu."); }
+  };
 })();

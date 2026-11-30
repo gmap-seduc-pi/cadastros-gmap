@@ -19,14 +19,21 @@
   $("aEsq").onclick = e => { e.preventDefault(); mostrar("telaEsq"); };
   document.querySelectorAll(".aVoltar").forEach(a => a.onclick = e => { e.preventDefault(); mostrar("telaLogin"); });
 
+  // Os formulários de acesso não dependem do "envio de formulário" do navegador:
+  // o botão e a tecla Enter chamam a ação direto. Assim funcionam também em molduras
+  // que bloqueiam envio de formulários (como a visualização da demonstração no chat).
   function aoEnviar(form, fn) {
     const f = $(form); let ocupado = false;
-    const go = async ev => { ev.preventDefault(); if (ocupado) return; ocupado = true; const b = f.querySelector("button[type=submit]"); b.disabled = true; try { await fn(); } finally { ocupado = false; b.disabled = false; } };
-    f.addEventListener("submit", go);
+    const b = f.querySelector("button[type=submit]");
+    b.type = "button";
+    const go = async ev => { if (ev) ev.preventDefault(); if (ocupado) return; ocupado = true; b.disabled = true; try { await fn(); } finally { ocupado = false; b.disabled = false; } };
+    b.addEventListener("click", go);
+    f.addEventListener("submit", go);   // reserva, caso o navegador ainda envie
+    f.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.tagName === "INPUT") go(ev); });
   }
 
   aoEnviar("fLogin", async () => {
-    $("lErr").textContent = "";
+    $("lErr").textContent = ""; $("lErr").classList.remove("info");
     const { error } = await sb.auth.signInWithPassword({ email: $("lEmail").value.trim(), password: $("lSenha").value });
     if (error) $("lErr").textContent = /invalid/i.test(error.message) ? "E-mail ou senha incorretos." : /confirm/i.test(error.message) ? "Confirme seu e-mail pelo link enviado antes de entrar." : erroBanco(error);
   });
@@ -58,14 +65,46 @@
     aviso("Senha alterada."); history.replaceState(null, "", location.pathname); iniciar();
   });
 
-  const sair = async () => { await sb.auth.signOut(); rotaAtual = "inicio"; mostrar("telaLogin"); };
+  let saidaVoluntaria = false;
+  const sair = async () => { saidaVoluntaria = true; await sb.auth.signOut(); rotaAtual = "inicio"; encerrarSessao(""); saidaVoluntaria = false; };
   $("pSair").onclick = sair; $("bSair").onclick = sair;
+
+  // ---------- Sessão ----------
+  // Se o login se perde (outra aba saiu, outra conta entrou neste navegador, renovação
+  // falhou depois de muito tempo parado), as consultas iriam ao banco sem login e o
+  // banco negaria tudo. Em vez de mostrar "sem permissão", o sistema volta ao login.
+  function encerrarSessao(msg) {
+    APP.uid = null; APP.perfil = null;
+    window.UI.fecharDetalhe(); window.UI.fecharJanela();
+    $("lErr").textContent = msg || "";
+    $("lErr").classList.toggle("info", !!msg);
+    mostrar("telaLogin");
+  }
+  let conferindo = null;
+  APP.conferirSessao = function () {
+    if (!APP.uid || conferindo) return conferindo || Promise.resolve(true);
+    conferindo = (async () => {
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) { encerrarSessao("Sua sessão expirou ou foi encerrada em outra aba. Entre novamente."); return false; }
+        if (session.user.id !== APP.uid) {
+          window.UI.aviso("Outra conta entrou neste navegador. O sistema foi recarregado com ela.", true);
+          setTimeout(iniciar, 0); return false;   // fora desta conferência, para não esperar por ela mesma
+        }
+        return true;
+      } finally { conferindo = null; }
+    })();
+    return conferindo;
+  };
+  // confere ao voltar para a aba e quando outra aba muda o login guardado no navegador
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) APP.conferirSessao(); });
+  window.addEventListener("storage", e => { if (e.key && /^sb-.*-auth-token$/.test(e.key)) APP.conferirSessao(); });
 
   let recuperando = false;
   sb.auth.onAuthStateChange((ev, sessao) => {
     if (ev === "PASSWORD_RECOVERY") { recuperando = true; mostrar("telaNova"); return; }
     if (ev === "SIGNED_IN" && !recuperando && sessao?.user?.id !== APP.uid) iniciar();
-    if (ev === "SIGNED_OUT") { APP.uid = null; mostrar("telaLogin"); }
+    if (ev === "SIGNED_OUT" && APP.uid && !saidaVoluntaria) encerrarSessao("Sua sessão foi encerrada. Entre novamente.");
   });
 
   async function recarregarConfig() {
@@ -88,6 +127,7 @@
       mostrar("telaPend"); return;
     }
     APP.perfil = p.perfil; APP.nome = p.nome || p.email;
+    $("lErr").textContent = ""; $("lErr").classList.remove("info");
     $("uNome").textContent = APP.nome;
     $("uPerfil").textContent = p.perfil === "admin" ? "Gestor dos cadastros" : "Técnico GMAP";
     await recarregarConfig();
@@ -137,8 +177,9 @@
   $("bMenu").onclick = () => $("nav").classList.toggle("aberta");
   $("nav").addEventListener("click", () => $("nav").classList.remove("aberta"));
 
-  function rotear() {
+  async function rotear() {
     if (!APP.perfil) return;
+    if (!(await APP.conferirSessao())) return;
     window.UI.fecharDetalhe();
     const [rota, qs] = rotaAtual.split("?");
     const params = Object.fromEntries(new URLSearchParams(qs || ""));

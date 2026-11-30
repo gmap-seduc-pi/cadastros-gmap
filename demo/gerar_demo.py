@@ -21,8 +21,9 @@ css = ler(docs / "style.css") + """
 """
 html = re.sub(r'<link rel="stylesheet" href="style.css[^"]*">', lambda m: "<style>\n" + css + "\n</style>", html)
 
-barra = """<div class="demo" role="note"><b>DEMONSTRAÇÃO</b><span>Dados fictícios. Nada é gravado: recarregue a página para recomeçar.</span>
-<label>Ver como <select onchange="DEMO.trocarPerfil(this.value)"><option value="gestor">Gestor dos cadastros</option><option value="tecnico">Técnico GMAP</option></select></label></div>"""
+barra = """<div class="demo" role="note"><b>DEMONSTRAÇÃO</b><span>Dados fictícios. Nada é gravado: recarregue a página para recomeçar. No login da demonstração, qualquer senha entra.</span>
+<label>Ver como <select onchange="DEMO.trocarPerfil(this.value)"><option value="gestor">Gestor dos cadastros</option><option value="tecnico">Técnico GMAP</option></select></label>
+<button type="button" onclick="DEMO.expirarSessao()" style="border:0;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;background:#FDB913;color:#231F20;font-weight:700">Simular sessão expirada</button></div>"""
 html = html.replace('<div class="avisos" id="avisos" aria-live="polite"></div>', '<div class="avisos" id="avisos" aria-live="polite"></div>\n' + barra)
 
 dados = json.loads(ler(demo / "dados_exemplo.json"))

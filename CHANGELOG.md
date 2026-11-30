@@ -2,6 +2,19 @@
 
 Formato: [MAIOR.MENOR.CORREÇÃO] · data · o que mudou. Migrações do banco citadas pelo número.
 
+## [1.1.0] · 2026-11-30
+
+### Interface
+- Sessão perdida (outra aba saiu, outra conta entrou no mesmo navegador, renovação do login falhou depois de muito tempo parado) passa a levar de volta à tela de login com o aviso "Sua sessão expirou ou foi encerrada em outra aba", em vez de mostrar "Você não tem permissão". O sistema confere a sessão ao trocar de tela, ao voltar para a aba, quando outra aba muda o login e quando o banco nega uma consulta.
+- Se outra conta entrar no mesmo navegador, o sistema recarrega com ela e avisa.
+- Botões das telas de acesso (Entrar, Solicitar acesso, Esqueci a senha, Nova senha) não dependem mais do envio de formulário do navegador: funcionam também em molduras que o bloqueiam.
+
+### Demonstração
+- Botão "Simular sessão expirada" e login simulado (qualquer senha entra; e-mail com "tecnico" entra como técnico).
+
+### Banco
+- Script de diagnóstico de acesso testa também as consultas das telas de lista.
+
 ## [1.0.2] · 2026-11-26
 
 ### Correção

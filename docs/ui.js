@@ -69,7 +69,15 @@
     if (!e) return "Erro desconhecido.";
     const m = String(e.message || e);
     for (const k in RESTRICOES) if (m.includes(k)) return RESTRICOES[k];
-    if (e.code === "42501" || /row-level security|permission denied/i.test(m)) return "Você não tem permissão para esta ação.";
+    if (e.code === "42501" || /row-level security|permission denied/i.test(m)) {
+      // pode ser sessão perdida: o sistema confere e, se for o caso, volta ao login
+      if (window.APP && window.APP.conferirSessao) setTimeout(() => window.APP.conferirSessao(), 0);
+      return "Você não tem permissão para esta ação.";
+    }
+    if (/JWT expired|invalid JWT|PGRST30/i.test(m) || e.code === "PGRST301" || e.code === "PGRST303") {
+      if (window.APP && window.APP.conferirSessao) setTimeout(() => window.APP.conferirSessao(), 0);
+      return "Sua sessão expirou. Entre novamente.";
+    }
     if (e.code === "23505") return "Já existe um registro com estes dados.";
     if (e.code === "23503") return "Referência inválida: o registro relacionado não existe.";
     if (e.code === "23514") return "Algum valor não atende às regras do cadastro.";

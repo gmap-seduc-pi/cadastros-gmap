@@ -36,11 +36,11 @@ begin
     'select count(*)::text from public.listar_usuarios()',
     'select (public.qualidade_cadastros() is not null)::text',
     'select count(*)::text from public.v_entidades',
-    'select count(*)::text from (select * from public.v_entidades limit 5) x',
-    'select count(*)::text from (select * from public.v_ambientes limit 5) x',
-    'select count(*)::text from (select * from public.v_materiais limit 5) x',
-    'select count(*)::text from (select * from public.contratos_situacao limit 5) x',
-    'select count(*)::text from (select * from public.fornecedores limit 5) x',
+    'select count(*)::text || '' linhas lidas'' from (select x::text from (select * from public.v_entidades limit 5) x) y',
+    'select count(*)::text || '' linhas lidas'' from (select x::text from (select * from public.v_ambientes limit 5) x) y',
+    'select count(*)::text || '' linhas lidas'' from (select x::text from (select * from public.v_materiais limit 5) x) y',
+    'select count(*)::text || '' linhas lidas'' from (select x::text from (select * from public.contratos_situacao limit 5) x) y',
+    'select count(*)::text || '' linhas lidas'' from (select x::text from (select * from public.fornecedores limit 5) x) y',
     'select count(*)::text from public.configuracao'] loop
     begin
       execute t into r;
